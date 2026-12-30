@@ -2,6 +2,13 @@
 
 Look up Chinese and Japanese words anywhere on your Mac, including in images and video subtitles. HanziLens runs in the menu bar and uses on-device text recognition to show readings and English definitions. You can also turn a word and its surrounding sentence into an Anki card.
 
+## Screenshots
+
+| Chinese screen scan | Japanese live subtitles |
+| --- | --- |
+| ![Pinyin above each word with the definition of 公园 (park) pinned below the sentence](docs/screenshots/chinese-scan.png) | ![A pinned lookup for 図書館 (library) showing the reading and pitch accent above a sample subtitle](docs/screenshots/japanese-subtitles.png) |
+| Press **⌥D** to see pinyin, then pin a word to read it in context. | Press **⌥S** to follow subtitles, then **Shift** to keep a definition open. |
+
 ## Build and install
 
 You'll need an Apple silicon Mac running macOS 14 or later, Xcode Command Line Tools (for Git and Swift), Python 3, and an internet connection for the first build.
