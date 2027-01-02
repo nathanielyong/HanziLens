@@ -1,4 +1,5 @@
 import Cocoa
+import AVFoundation
 import Vision
 import ScreenCaptureKit
 import Carbon.HIToolbox
@@ -678,10 +679,31 @@ final class OverlayView: NSView, NSTextViewDelegate {
         return c < ts.length && ts.attribute(.link, at: c, effectiveRange: nil) != nil
     }
 
-    // "＋ Anki (n)" links in the popup body
+    // Share a single speaker across scan, subtitle and Shift lookup windows.
+    static let speaker = AVSpeechSynthesizer()
+
+    func pronounce(_ word: WordHit) {
+        let language = lang == .ja ? "ja-JP" : "zh-CN"
+        guard let voice = AVSpeechSynthesisVoice(language: language) else {
+            flash("Install a macOS speech voice for \(language)")
+            return
+        }
+        // Use the kana reading of the inflected form when available.
+        let spoken = lang == .ja && !word.reading.isEmpty ? word.reading : word.text
+        let utterance = AVSpeechUtterance(string: spoken)
+        utterance.voice = voice
+        Self.speaker.stopSpeaking(at: .immediate)
+        Self.speaker.speak(utterance)
+    }
+
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
-        guard let url = link as? URL, url.scheme == "hanzilens", let n = Int(url.lastPathComponent) else { return false }
-        if let w = activeItem?.hit.word(n) { onAnki?(w) }
+        guard let url = link as? URL, url.scheme == "hanzilens", let n = Int(url.lastPathComponent),
+              let word = activeItem?.hit.word(n) else { return false }
+        switch url.host {
+        case "play": pronounce(word)
+        case "add": onAnki?(word)
+        default: return false
+        }
         return true
     }
 
@@ -724,6 +746,8 @@ final class OverlayView: NSView, NSTextViewDelegate {
             if isLookup { (NSApp.delegate as? AppDelegate)?.hideLookup() }  // Esc closes a lookup popup
             else if pinnedItem != nil { pinnedItem = nil; needsDisplay = true } else if !isLive { onClose?() }
         case "r", "p": showPinyin.toggle(); needsDisplay = true          // r: readings
+        case "s":
+            if !e.isARepeat, let a { pronounce(a) }
         case "a":
             if let a { onAnki?(a) } else { flash("Hover or click a word, then press a") }
         case let k? where k.count == 1 && "123456789".contains(k):   // add word n of the popup (2+ = shorter ones)
@@ -772,15 +796,19 @@ final class OverlayView: NSView, NSTextViewDelegate {
             let alt = hit.text == e.simp ? e.trad : e.simp
             if alt != hit.text { add("  \(alt)", 18, .regular, dim) }
         }
-        // "＋ Anki" link after the word (✓ once it's in the deck); same for each shorter word below
-        func ankiLink(_ w: String, _ n: Int, key: String) {
-            if added.contains(w) { add("   ✓ in Anki", 12, .medium, NSColor.systemGreen); return }
+        func actionLink(_ title: String, _ action: String, _ n: Int) {
             add("   ", 12)
-            m.append(NSAttributedString(string: "＋ Anki (\(key))", attributes: [
+            m.append(NSAttributedString(string: title, attributes: [
                 .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.systemBlue,
-                .link: URL(string: "hanzilens://add/\(n)")!]))
+                .link: URL(string: "hanzilens://\(action)/\(n)")!]))
         }
-        if !hit.entries.isEmpty { ankiLink(hit.text, 1, key: "a") }
+        func wordActions(_ w: String, _ n: Int, canAdd: Bool = true) {
+            actionLink(n == 1 ? "▶ Play (S)" : "▶ Play", "play", n)
+            guard canAdd else { return }
+            if added.contains(w) { add("   ✓ in Anki", 12, .medium, NSColor.systemGreen) }
+            else { actionLink("＋ Anki (\(n == 1 ? "a" : String(n)))", "add", n) }
+        }
+        wordActions(hit.text, 1, canAdd: !hit.entries.isEmpty)
         // Japanese: how an inflected word was taken apart (食べなかった → 食べる ← negative ← past)
         func noteLine(_ note: String) { if !note.isEmpty { add("\n" + note, 13, .regular, dim) } }
         func entryList(_ entries: [Entry], size: CGFloat) {
@@ -812,7 +840,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
                 let alt = w == e.simp ? e.trad : e.simp
                 if alt != w { add("  \(alt)", 15, .regular, dim) }
             }
-            ankiLink(w, n + 2, key: "\(n + 2)")
+            wordActions(w, n + 2)
             noteLine(sm.note)
             entryList(sm.entries, size: 15)
         }
@@ -867,7 +895,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
             let more = hit.shorter.isEmpty ? "" : hit.shorter.count == 1 ? "  2: add shorter" : "  2–\(hit.shorter.count + 1): add shorter"
             hintText = anki + more + "  c: copy  q/w: open  j/k: scroll  Esc: close"
         } else if isLive && !pinned {
-            hintText = "Shift/click: pin, then use keys (a c q/w j/k)"
+            hintText = "Shift/click: pin, then use keys (s a c q/w j/k)"
         } else {
             hintText = anki + "  c: copy  q/w: open  j/k: scroll  " + (pinned ? "Esc/Shift: unpin" : "click/Shift: pin")
         }
@@ -1401,7 +1429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             v.onAnki = ankiHandler(for: v, refocus: false)
             v.onPinChange = { [weak self, weak w, weak v] pinned in
                 guard let self, let w, let v else { return }
-                if pinned {  // popup shown: borrow the keyboard so a/c/q/w/j/k/Esc work straight away
+                if pinned {  // popup shown: borrow the keyboard so s/a/c/q/w/j/k/Esc work straight away
                     let front = NSWorkspace.shared.frontmostApplication
                     if front?.processIdentifier != getpid() { self.lookupReturnApp = front }
                     NSApp.activate(ignoringOtherApps: true)
@@ -1575,7 +1603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         v.onAnki = ankiHandler(for: v, refocus: false)
         v.onPinChange = { [weak self, weak w, weak v] pinned in
             guard let self, let w, let v else { return }
-            if pinned {  // borrow keyboard focus so a/c/q/w/j/k/Esc work
+            if pinned {  // borrow keyboard focus so s/a/c/q/w/j/k/Esc work
                 let front = NSWorkspace.shared.frontmostApplication
                 if front?.processIdentifier != getpid() { self.liveReturnApp = front }
                 NSApp.activate(ignoringOtherApps: true)
@@ -1616,7 +1644,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do {
                 while !self.dictReady { try await Task.sleep(nanoseconds: 50_000_000) }
                 try await session.start(screen: screen, region: region)
-                v.flash("Live: hover subtitles · Shift pins (then a/c/q/w/j/k) · ⌥S stops")
+                v.flash("Live: hover subtitles · Shift pins (then s/a/c/q/w/j/k) · ⌥S stops")
             } catch {
                 v.status = "Live capture failed: \(error.localizedDescription)"
                 v.needsDisplay = true

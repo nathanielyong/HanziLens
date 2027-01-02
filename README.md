@@ -29,7 +29,7 @@ On first launch, grant HanziLens **Screen Recording** access in **System Setting
 
 1. Open a page with Chinese or Japanese text. Choose the matching language from the HanziLens menu.
 2. Press **⌥D** (Option-D) to scan the screen. Hover over a word to see its reading and definition.
-3. Click the word or press **Shift** to pin the definition. Press **C** to copy the word, readings, and definitions.
+3. Click the word or press **Shift** to pin the definition. Click **▶ Play (S)** or press **S** to hear the word. Press **C** to copy the word, readings, and definitions.
 4. Press **Esc** to unpin, then **Esc** again to close the scan.
 
 ## Shortcuts
@@ -46,6 +46,7 @@ For video, select the subtitle area with **⌥⇧S**. Hover over a word and pres
 
 | With a word selected | Action |
 | --- | --- |
+| S | Play or replay the selected word in Mandarin or Japanese |
 | A | Add the word to Anki |
 | 1–9 | Add the corresponding numbered match from the popup |
 | C | Copy the dictionary entry |
@@ -64,7 +65,8 @@ Cards can include the sentence you saw, an example sentence, readings, definitio
 
 Screen recognition and dictionary lookups run locally. After installation, you can look up words offline without an API key.
 
-- **Audio** — When making cards, HanziLens tries `edge-tts`, which sends the text to an online speech service. It falls back to the macOS `say` command.
+- **Popup pronunciation** — Play uses the local macOS speech voice for Mandarin or Japanese. In Shift lookup, each shorter match has its own Play button.
+- **Anki audio** — When making cards, HanziLens tries `edge-tts`, which sends the text to an online speech service. It falls back to the macOS `say` command.
 - **Claude** — If an Anthropic API key is available, card creation and backfilling can send words, definitions, or sentences from the screen or Anki to Anthropic for readings, translations, and examples. API charges may apply. HanziLens checks `ANTHROPIC_API_KEY`, then `~/.config/hanzi-lens/api_key`, then `~/.config/puffer-lens/api_key`.
 - **External dictionaries** — Q and W open the selected word in your browser.
 
